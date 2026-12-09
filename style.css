@@ -13,3 +13,6 @@ select, input { padding:8px; background:#1c1c1e; color:#fff; border:none; border
 .game-icon { font-size:36px; margin-bottom:6px; }
 #game-area { margin-top:16px; }
 canvas { width:100%; border-radius:12px; background:#111; }
+.game-card { transition:transform .15s; }
+.game-card:active { transform:scale(.97); }
+#game-area canvas { box-shadow:0 4px 20px rgba(0,0,0,.4); }
