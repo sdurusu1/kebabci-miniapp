@@ -23,6 +23,9 @@ function startGame(type) {
   if (type === "keeper") runKeeper(canvas);
   else if (type === "shoot") runShoot(canvas);
   else if (type === "tower") runTower(canvas);
+  else if (type === "offside") runOffside(canvas);
+  else if (type === "pass") runPass(canvas);
+  else if (type === "demolish") runDemolish(canvas);
 }
 
 function runKeeper(canvas) {
@@ -202,6 +205,135 @@ function runTower(canvas) {
     ctx.fillText("Yıkıldı", canvas.width/2-50, canvas.height/2);
     ctx.fillStyle="#fff"; ctx.font="20px system-ui";
     ctx.fillText(txt, canvas.width/2-45, canvas.height/2+40);
+  }
+  frame();
+}
+
+function runOffside(canvas) {
+  const ctx = canvas.getContext("2d");
+  function resize(){ canvas.width=canvas.offsetWidth; canvas.height=canvas.offsetHeight; }
+  resize();
+  let lineY = canvas.height * 0.6;
+  let players = [];
+  let score = 0;
+  let running = true;
+  for(let i=0;i<5;i++) players.push({x:60+i*50, y:canvas.height*0.4 + Math.random()*80, off:false});
+
+  canvas.addEventListener("touchmove", e=>{
+    e.preventDefault();
+    const r = canvas.getBoundingClientRect();
+    lineY = e.touches[0].clientY - r.top;
+  }, {passive:false});
+
+  canvas.addEventListener("touchend", ()=>{
+    players.forEach(p=>{
+      if(p.y > lineY && !p.off){ score+=15; p.off=true; }
+    });
+    if(players.every(p=>p.off)) { running=false; end("Skor: "+score); }
+  });
+
+  function frame(){
+    if(!running) return;
+    ctx.fillStyle="#0a1628"; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.strokeStyle="#ffd60a"; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(30,lineY); ctx.lineTo(canvas.width-30,lineY); ctx.stroke();
+    players.forEach(p=>{
+      ctx.fillStyle = p.off ? "#555" : "#30d158";
+      ctx.beginPath(); ctx.arc(p.x, p.y, 16, 0, Math.PI*2); ctx.fill();
+    });
+    ctx.fillStyle="#fff"; ctx.font="17px system-ui";
+    ctx.fillText("Skor: "+score, 15, 32);
+    ctx.fillText("Ofsayt çizgisini ayarla", 15, canvas.height-20);
+    requestAnimationFrame(frame);
+  }
+  function end(t){
+    ctx.fillStyle="rgba(0,0,0,.8)"; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle="#30d158"; ctx.font="bold 28px system-ui";
+    ctx.fillText("Tamam", canvas.width/2-40, canvas.height/2);
+    ctx.fillStyle="#fff"; ctx.font="20px system-ui";
+    ctx.fillText(t, canvas.width/2-45, canvas.height/2+40);
+  }
+  frame();
+}
+
+function runPass(canvas) {
+  const ctx = canvas.getContext("2d");
+  function resize(){ canvas.width=canvas.offsetWidth; canvas.height=canvas.offsetHeight; }
+  resize();
+  let score=0, attempts=5;
+  let ball = {x:canvas.width/2, y:canvas.height-80};
+  let target = {x:canvas.width/2, y:120};
+
+  canvas.addEventListener("touchstart", e=>{
+    e.preventDefault();
+    const r = canvas.getBoundingClientRect();
+    const tx = e.touches[0].clientX - r.left;
+    const ty = e.touches[0].clientY - r.top;
+    const dist = Math.hypot(tx-target.x, ty-target.y);
+    if(dist < 40) score += 20;
+    attempts--;
+    target.x = 60 + Math.random()*(canvas.width-120);
+    target.y = 80 + Math.random()*150;
+    if(attempts<=0) end("Skor: "+score);
+  });
+
+  function frame(){
+    ctx.fillStyle="#0a1628"; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle="#ffd60a";
+    ctx.beginPath(); ctx.arc(target.x, target.y, 22, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle="#fff";
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, 14, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.font="17px system-ui";
+    ctx.fillText("Skor: "+score+"  Kalan: "+attempts, 15, 32);
+    requestAnimationFrame(frame);
+  }
+  function end(t){
+    ctx.fillStyle="rgba(0,0,0,.8)"; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle="#30d158"; ctx.font="bold 28px system-ui";
+    ctx.fillText("Bitti", canvas.width/2-35, canvas.height/2);
+    ctx.fillStyle="#fff"; ctx.font="20px system-ui";
+    ctx.fillText(t, canvas.width/2-45, canvas.height/2+40);
+  }
+  frame();
+}
+
+function runDemolish(canvas) {
+  const ctx = canvas.getContext("2d");
+  function resize(){ canvas.width=canvas.offsetWidth; canvas.height=canvas.offsetHeight; }
+  resize();
+  let score=0, hits=8;
+  let blocks = [];
+  for(let i=0;i<6;i++) blocks.push({x:40+i*50, y:100+Math.random()*200, hp:2});
+
+  canvas.addEventListener("touchstart", e=>{
+    e.preventDefault();
+    const r = canvas.getBoundingClientRect();
+    const x = e.touches[0].clientX - r.left;
+    const y = e.touches[0].clientY - r.top;
+    blocks.forEach(b=>{
+      if(Math.hypot(x-b.x, y-b.y)<30 && b.hp>0){ b.hp--; score+=10; if(b.hp<=0) score+=15; }
+    });
+    hits--;
+    if(hits<=0 || blocks.every(b=>b.hp<=0)) end("Skor: "+score);
+  });
+
+  function frame(){
+    ctx.fillStyle="#0a1628"; ctx.fillRect(0,0,canvas.width,canvas.height);
+    blocks.forEach(b=>{
+      if(b.hp<=0) return;
+      ctx.fillStyle = b.hp===2 ? "#e63946" : "#ff9f1c";
+      ctx.fillRect(b.x-20, b.y-20, 40, 40);
+    });
+    ctx.fillStyle="#fff"; ctx.font="17px system-ui";
+    ctx.fillText("Skor: "+score+"  Vuruş: "+hits, 15, 32);
+    requestAnimationFrame(frame);
+  }
+  function end(t){
+    ctx.fillStyle="rgba(0,0,0,.8)"; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle="#ff453a"; ctx.font="bold 28px system-ui";
+    ctx.fillText("Bitti", canvas.width/2-35, canvas.height/2);
+    ctx.fillStyle="#fff"; ctx.font="20px system-ui";
+    ctx.fillText(t, canvas.width/2-45, canvas.height/2+40);
   }
   frame();
 }
