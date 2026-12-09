@@ -87,56 +87,96 @@ function startKeeper(container) {
 }
 
 function startShoot(container) {
-  container.innerHTML += `<canvas id="c" height="480"></canvas>`;
+  container.innerHTML += `<canvas id="c" height="500"></canvas><p style="text-align:center;font-size:13px;color:#aaa">Basılı tut güç biriktir, bırak şut çek. Kaleci hareket ediyor!</p>`;
   const canvas = document.getElementById("c");
   const ctx = canvas.getContext("2d");
   canvas.width = canvas.offsetWidth || 360;
   let score = 0;
+  let shots = 8;
   let power = 0;
   let charging = false;
-  let shots = 5;
+  let ball = null;
+  let keeperX = canvas.width / 2;
+  let keeperDir = 1;
 
-  canvas.addEventListener("touchstart", () => { if (shots > 0) charging = true; });
-  canvas.addEventListener("touchend", () => {
-    if (!charging) return;
+  canvas.addEventListener("touchstart", e => { e.preventDefault(); if (shots > 0 && !ball) charging = true; });
+  canvas.addEventListener("touchend", e => {
+    e.preventDefault();
+    if (!charging || ball) return;
     charging = false;
-    const success = power > 55 && power < 90;
-    if (success) score += 20 + Math.floor(power/5);
     shots--;
+    const targetX = canvas.width / 2 + (Math.random() - 0.5) * 100;
+    ball = {
+      x: canvas.width / 2,
+      y: canvas.height - 80,
+      tx: targetX,
+      ty: 120,
+      progress: 0,
+      power: power
+    };
     power = 0;
-    if (shots <= 0) {
-      setTimeout(() => {
-        ctx.fillStyle = "rgba(0,0,0,.75)";
-        ctx.fillRect(0,0,canvas.width,canvas.height);
-        ctx.fillStyle = "#30d158";
-        ctx.font = "bold 26px system-ui";
-        ctx.fillText("Bitti!", canvas.width/2-40, 220);
-        ctx.fillStyle = "#fff";
-        ctx.font = "20px system-ui";
-        ctx.fillText("Toplam: " + score, canvas.width/2-50, 260);
-      }, 300);
-    }
   });
 
   function draw() {
     ctx.fillStyle = "#0d1b2a";
-    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // pitch
+    ctx.fillStyle = "#1b4332";
+    ctx.fillRect(30, 100, canvas.width - 60, canvas.height - 160);
     // goal
     ctx.strokeStyle = "#fff";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(canvas.width/2-70, 90, 140, 100);
-    ctx.fillStyle = "rgba(255,255,255,.1)";
-    ctx.fillRect(canvas.width/2-70, 90, 140, 100);
-    // power
-    if (charging) power = Math.min(100, power + 1.8);
-    ctx.fillStyle = power > 80 ? "#ff453a" : "#ffd60a";
-    ctx.fillRect(30, canvas.height-50, power*2.8, 22);
-    ctx.strokeStyle = "#fff";
-    ctx.strokeRect(30, canvas.height-50, 280, 22);
+    ctx.lineWidth = 5;
+    ctx.strokeRect(canvas.width/2 - 80, 70, 160, 110);
+    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    ctx.fillRect(canvas.width/2 - 80, 70, 160, 110);
+    // keeper
+    keeperX += keeperDir * 1.8;
+    if (keeperX < canvas.width/2 - 70 || keeperX > canvas.width/2 + 70) keeperDir *= -1;
+    ctx.fillStyle = "#e63946";
+    ctx.fillRect(keeperX - 22, 95, 44, 55);
     ctx.fillStyle = "#fff";
-    ctx.font = "16px system-ui";
-    ctx.fillText("Skor: " + score, 15, 30);
-    ctx.fillText("Şut: " + shots, canvas.width-70, 30);
+    ctx.font = "11px system-ui";
+    ctx.fillText("GK", keeperX - 8, 125);
+    // ball in flight
+    if (ball) {
+      ball.progress += 0.025 + ball.power / 4000;
+      const t = Math.min(1, ball.progress);
+      const x = ball.x + (ball.tx - ball.x) * t;
+      const y = ball.y + (ball.ty - ball.y) * t - Math.sin(t * Math.PI) * 40;
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(x, y, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#000";
+      ctx.stroke();
+      if (t >= 1) {
+        const hit = Math.abs(x - keeperX) > 28 && Math.abs(x - canvas.width/2) < 75;
+        if (hit) score += 15 + Math.floor(ball.power / 8);
+        ball = null;
+        if (shots <= 0) {
+          setTimeout(() => {
+            ctx.fillStyle = "rgba(0,0,0,.8)";
+            ctx.fillRect(0,0,canvas.width,canvas.height);
+            ctx.fillStyle = "#30d158";
+            ctx.font = "bold 26px system-ui";
+            ctx.fillText("Maç Bitti", canvas.width/2 - 60, 230);
+            ctx.fillStyle = "#fff";
+            ctx.font = "20px system-ui";
+            ctx.fillText("Skor: " + score, canvas.width/2 - 40, 270);
+          }, 400);
+        }
+      }
+    }
+    // power bar
+    if (charging) power = Math.min(100, power + 1.6);
+    ctx.fillStyle = power > 75 ? "#ff453a" : "#ffd60a";
+    ctx.fillRect(40, canvas.height - 45, power * 2.6, 18);
+    ctx.strokeStyle = "#fff";
+    ctx.strokeRect(40, canvas.height - 45, 260, 18);
+    ctx.fillStyle = "#fff";
+    ctx.font = "15px system-ui";
+    ctx.fillText("Skor: " + score, 12, 26);
+    ctx.fillText("Şut: " + shots, canvas.width - 65, 26);
     requestAnimationFrame(draw);
   }
   draw();
